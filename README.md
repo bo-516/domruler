@@ -6,7 +6,7 @@ Inspect DOM elements, measure spacing, and trace CSS inheritance with **Control 
 
 ## 普通 HTML
 
-通过 npm 安装后，将 `node_modules/domruler/dist/ui-ruler.js` 复制到 HTML 所在目录，在页面中引入一次。也可直接使用源码构建出的 `dist/ui-ruler.js`。支持离线打开本地 HTML。
+通过 npm 安装后，将 `node_modules/@dravenlee/domruler/dist/ui-ruler.js` 复制到 HTML 所在目录，在页面中引入一次。也可直接使用源码构建出的 `dist/ui-ruler.js`。支持离线打开本地 HTML。
 
 ```html
 <script defer src="./ui-ruler.js" data-position="right"></script>
@@ -16,22 +16,22 @@ Inspect DOM elements, measure spacing, and trace CSS inheritance with **Control 
 
 ## 工程项目
 
-npm 包名为 `domruler`，不带连字符。
+npm 包名为 `@dravenlee/domruler`。
 
 ```sh
-npm install -D domruler
+npm install -D @dravenlee/domruler
 ```
 
 如果只需要自动加载，在客户端的开发入口引入即可。
 
 ```js
-import 'domruler/auto'
+import '@dravenlee/domruler/auto'
 ```
 
 需要控制生命周期时，使用具名导出。主入口可以在服务端导入，实际挂载应在浏览器端执行。
 
 ```ts
-import { mount } from 'domruler'
+import { mount } from '@dravenlee/domruler'
 
 const ruler = mount({ position: 'right' })
 

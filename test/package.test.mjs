@@ -2,7 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
-import { mount } from 'domruler';
+import { mount } from '@dravenlee/domruler';
 
 const demo = new URL('../demo/index.html', import.meta.url);
 const selector = '#dom-ruler';
@@ -29,7 +29,7 @@ async function open(t) {
 
 test('SSR import and legacy script path', async () => {
   mount().destroy();
-  await import('domruler/auto');
+  await import('@dravenlee/domruler/auto');
   assert.deepEqual(await readFile('dist/ui-ruler.js'), await readFile('ui-ruler.js'));
 });
 

@@ -35,9 +35,9 @@ pnpm run release:dry
 确认使用的 npm 账号有发布权限。若未登录或凭据已过期，先运行 `npm login`，再运行 `npm whoami` 检查账号。
 
 ```sh
-npm publish
+npm publish --access=public
 ```
 
-这条命令会将当前版本公开发布至 npm。发布后可运行 `npm view domruler version` 核对版本。
+这条命令会将当前版本公开发布至 npm。发布后可运行 `npm view @dravenlee/domruler version` 核对版本。
 
-只有需要离线安装或把安装包交给其他人时才需要 `npm pack`。每个版本生成一个 `domruler-<版本>.tgz`，可在使用后删除。只想核对包内容时使用 `npm pack --dry-run`。
+只有需要离线安装或把安装包交给其他人时才需要 `npm pack`。每个版本生成一个 `dravenlee-domruler-<版本>.tgz`，可在使用后删除。只想核对包内容时使用 `npm pack --dry-run`。

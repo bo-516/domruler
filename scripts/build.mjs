@@ -10,7 +10,7 @@ for (const [entry, file, format] of [
     input: 'src/' + entry + '.ts',
     output: {
       file: 'dist/' + file, format, minify: format === 'iife',
-      banner: '/*! domruler | Generated from src/' + entry + '.ts */'
+      banner: '/*! @dravenlee/domruler | Generated from src/' + entry + '.ts */'
     }
   });
   await copyFile('.types/' + entry + '.d.ts', 'dist/' + entry + '.d.ts');
