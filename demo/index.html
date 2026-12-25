@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>纸上几何 · html2design</title>
+  <script defer src="../dist/ui-ruler.js"></script>
+  <style>
+    :root { --ink:#20211f; --paper:#faf9f5; --title:var(--ink); --muted:#6a6b65 }
+    * { box-sizing:border-box }
+    body { margin:0; color:var(--title); background:var(--paper); font:15px/1.6 system-ui,sans-serif }
+    main { width:min(1120px,90%); margin:0 auto; padding-bottom:90px }
+    header,section,figcaption { display:flex; justify-content:space-between; align-items:center; gap:16px }
+    header { padding:26px 0; border-bottom:1px solid #deded7; font-weight:650; letter-spacing:-.4px }
+    .brand { display:flex; align-items:center; gap:10px; font-size:19px }
+    .mark { display:inline-block; width:26px; height:26px; background:linear-gradient(90deg,#2852cc 45%,transparent 45% 55%,#2852cc 55%); border-radius:50%; transform:rotate(40deg) }
+    .hint { display:flex; flex-wrap:wrap; gap:16px; color:var(--muted); font-size:13px; font-weight:400; letter-spacing:0 }
+    kbd { padding:2px 5px; border-radius:5px; border:1px solid #d7d7d0; background:white; color:var(--ink); font:12px system-ui }
+    section { margin:44px 0 24px; align-items:end }
+    h1 { margin:0; font-size:clamp(30px,4vw,46px); font-weight:650; letter-spacing:-1px; line-height:1.35 }
+    button { color:inherit; background:transparent; font:inherit; padding:8px 14px; border-radius:22px; border:1px solid #d7d7d0; cursor:pointer }
+    button:hover { background:#eeede6 }
+    .gallery { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:28px 24px }
+    figure { margin:0; color:inherit }
+    .print { width:100%; display:block; border-radius:12px; overflow:hidden }
+    figcaption { color:inherit; margin-top:14px }
+    h2 { margin:0; color:inherit; font-size:18px; font-weight:600; line-height:26px }
+    small { color:var(--muted); font:13px ui-monospace,monospace }
+    @media(max-width:740px){ .gallery { grid-template-columns:1fr } header { align-items:start; flex-direction:column } section { margin-top:26px } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><span class="mark"></span>html2design</div>
+    <div class="hint">
+      <span>按住 <kbd>Control</kbd> 预览，点击查看属性</span>
+      <span>按住 <kbd>Control</kbd> 悬停量距</span>
+      <span><kbd>Esc</kbd> 关闭</span>
+    </div>
+  </header>
+  <section>
+    <h1>纸上几何</h1>
+    <button type="button" id="sort">⇅　反向排列</button>
+  </section>
+  <div class="gallery">
+    <figure>
+      <svg class="print" viewBox="0 0 360 416" aria-label="橙色日轮与深蓝色山谷">
+        <rect width="360" height="416" fill="#ffdfb6"/>
+        <circle cx="180" cy="145" r="106" fill="#fb5329"/>
+        <path d="M0 115Q180 345 360 115V416H0Z" fill="#203691"/>
+        <path d="M0 171Q180 401 360 171M0 227Q180 457 360 227M0 283Q180 513 360 283M0 339Q180 569 360 339" fill="none" stroke="#ffdfb6" stroke-width="8"/>
+      </svg>
+      <figcaption><h2>山谷落日</h2><small>01 / 03</small></figcaption>
+    </figure>
+    <figure>
+      <svg class="print" viewBox="0 0 360 416" aria-label="绿色叶片与淡黄花蕊">
+        <rect width="360" height="416" fill="#ffbdcc"/>
+        <g fill="#005f50" transform="translate(180 208) rotate(22.5)">
+          <ellipse rx="52" ry="191"/><ellipse rx="52" ry="191" transform="rotate(45)"/>
+          <ellipse rx="52" ry="191" transform="rotate(90)"/><ellipse rx="52" ry="191" transform="rotate(135)"/>
+          <circle r="54" fill="#f9ee81"/>
+        </g>
+      </svg>
+      <figcaption><h2>花期</h2><small>02 / 03</small></figcaption>
+    </figure>
+    <figure>
+      <svg class="print" viewBox="0 0 360 416" aria-label="蓝色背景上的环形轨迹">
+        <rect width="360" height="416" fill="#204bd1"/>
+        <g stroke="#d6ebff" stroke-width="17" fill="none">
+          <circle cx="40" cy="208" r="104"/><circle cx="40" cy="208" r="143"/><circle cx="40" cy="208" r="182"/><circle cx="40" cy="208" r="221"/><circle cx="40" cy="208" r="260"/><circle cx="40" cy="208" r="299"/>
+        </g>
+        <circle cx="144" cy="208" r="45" fill="#ffd849"/>
+      </svg>
+      <figcaption><h2>轨迹</h2><small>03 / 03</small></figcaption>
+    </figure>
+  </div>
+</main>
+<script>
+  const gallery = document.querySelector('.gallery');
+  document.getElementById('sort').onclick = () => gallery.append(...Array.from(gallery.children).reverse());
+</script>
+</body>
+</html>

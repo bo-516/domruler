@@ -1,0 +1,59 @@
+{
+  "name": "html2design",
+  "version": "0.2.0",
+  "description": "Inspect rendered DOM styles, trace inherited CSS and measure spacing with a Control-click.",
+  "type": "module",
+  "packageManager": "pnpm@11.7.0",
+  "keywords": [
+    "css",
+    "design",
+    "dom",
+    "inspector",
+    "spacing",
+    "devtools"
+  ],
+  "files": [
+    "dist/index.js",
+    "dist/index.d.ts",
+    "dist/ui-ruler.js",
+    "dist/auto.d.ts"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "unpkg": "./dist/ui-ruler.js",
+  "jsdelivr": "./dist/ui-ruler.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./auto": {
+      "types": "./dist/auto.d.ts",
+      "default": "./dist/ui-ruler.js"
+    },
+    "./ui-ruler.js": {
+      "types": "./dist/auto.d.ts",
+      "default": "./dist/ui-ruler.js"
+    }
+  },
+  "sideEffects": [
+    "./dist/ui-ruler.js"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc && node scripts/build.mjs",
+    "test": "pnpm run build && node --test test/*.test.mjs",
+    "prepack": "pnpm run build",
+    "prepublishOnly": "pnpm test",
+    "release:dry": "npm publish --dry-run"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "rolldown": "^1.1.1",
+    "typescript": "^7.0.2"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
+}
