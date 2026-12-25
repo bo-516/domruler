@@ -2,10 +2,10 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
-import { mount } from 'html2design';
+import { mount } from 'domruler';
 
 const demo = new URL('../demo/index.html', import.meta.url);
-const selector = '#html2design-ruler';
+const selector = '#dom-ruler';
 const ctrl = { modifiers: ['Control'] };
 let browser;
 
@@ -29,7 +29,7 @@ async function open(t) {
 
 test('SSR import and legacy script path', async () => {
   mount().destroy();
-  await import('html2design/auto');
+  await import('domruler/auto');
   assert.deepEqual(await readFile('dist/ui-ruler.js'), await readFile('ui-ruler.js'));
 });
 
@@ -122,7 +122,7 @@ test('Control measures a stationary peer, preserves selection and follows pointe
   const values = ruler.locator('.distance');
   async function check(expected) {
     await page.waitForFunction(numbers => {
-      const nodes = document.getElementById('html2design-ruler').shadowRoot.querySelectorAll('.distance');
+      const nodes = document.getElementById('dom-ruler').shadowRoot.querySelectorAll('.distance');
       return [...nodes].map(el => el.textContent).join(',') === numbers;
     }, expected.join(','));
   }
@@ -184,16 +184,21 @@ test('Control previews before click, release clears preview, selected panel stay
   const panel = ruler.locator('.panel');
   const preview = ruler.locator('.preview');
   const first = page.locator('h2').first(), second = page.locator('h2').nth(1);
+  // The overlay is replaced on repaint. Read both boxes in the same frame.
+  const waitForPreview = index => page.waitForFunction(({selector,index}) => {
+    const mark = document.querySelector(selector).shadowRoot.querySelector('.preview');
+    const target = document.querySelectorAll('h2')[index];
+    return mark && mark.getBoundingClientRect().x === target.getBoundingClientRect().x;
+  }, {selector,index});
   assert.equal(await ruler.locator('.toggle,.dock').count(),0);
   assert(await panel.isHidden());
   await first.hover();
   assert.equal(await ruler.locator('.outline').count(),0);
   await page.keyboard.down('Control');
-  await preview.waitFor();
+  await waitForPreview(0);
   assert(await panel.isHidden());
-  assert.equal((await preview.boundingBox()).x,(await first.boundingBox()).x);
   await second.hover();
-  await page.waitForFunction(x => document.querySelector('#html2design-ruler').shadowRoot.querySelector('.preview')?.getBoundingClientRect().x === x,(await second.boundingBox()).x);
+  await waitForPreview(1);
   await page.keyboard.up('Control');
   await preview.waitFor({state:'detached'});
   assert(await panel.isHidden());

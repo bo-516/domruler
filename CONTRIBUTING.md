@@ -38,6 +38,6 @@ pnpm run release:dry
 npm publish
 ```
 
-这条命令会将当前版本公开发布至 npm。发布后可运行 `npm view html2design version` 核对版本。
+这条命令会将当前版本公开发布至 npm。发布后可运行 `npm view domruler version` 核对版本。
 
-只有需要离线安装或把安装包交给其他人时才需要 `npm pack`。每个版本生成一个 `html2design-<版本>.tgz`，可在使用后删除。只想核对包内容时使用 `npm pack --dry-run`。
+只有需要离线安装或把安装包交给其他人时才需要 `npm pack`。每个版本生成一个 `domruler-<版本>.tgz`，可在使用后删除。只想核对包内容时使用 `npm pack --dry-run`。
