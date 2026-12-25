@@ -1,18 +1,23 @@
 import { template } from './template.js';
-import { parentOf, nameOf, fmt } from './dom.js';
+import { parentOf, fmt } from './dom.js';
 import { box, compare, label } from './measure.js';
 import { createPanel } from './panel.js';
+import { showTooltip, type Point } from './tooltip.js';
 import type { RulerOptions } from './index.js';
 
+const hoverDelay = 40;
+
 export function install(host: HTMLDivElement, position: RulerOptions['position']) {
-  host.style.cssText = 'all:initial!important;position:fixed!important;inset:0!important;z-index:2147483647!important;pointer-events:none!important;display:block!important';
+  // Keep overlay layout, painting and overflow independent of the inspected document.
+  host.style.cssText = 'all:initial!important;position:fixed!important;inset:0!important;display:block!important;' +
+    'contain:strict!important;overflow:clip!important;z-index:2147483647!important;pointer-events:none!important';
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = template;
   const lifetime = new AbortController();
   const listen = { capture: true, signal: lifetime.signal };
   const view = createPanel(root, schedule);
   const find = (selector: string) => root.querySelector<HTMLElement>(selector)!;
-  const marks = find('.marks'), panel = find('.panel');
+  const marks = find('.marks'), panel = find('.panel'), tooltip = find('.tooltip');
   const positions = root.querySelectorAll<HTMLButtonElement>('[data-place]');
   function place(value?: string) {
     const side = value === 'left' || value === 'bottom' ? value : 'right';
@@ -25,7 +30,7 @@ export function install(host: HTMLDivElement, position: RulerOptions['position']
   for (const button of positions) button.onclick = () => place(button.dataset.place);
 
   let locked: Element | null = null;
-  let point: {x:number; y:number} | null = null;
+  let point: Point | null = null, previewPoint: Point | null = null;
   let controlHeld = false, altHeld = false, frame = 0;
   let tracking: AbortController | null = null;
   const observer = new ResizeObserver(schedule);
@@ -52,28 +57,79 @@ export function install(host: HTMLDivElement, position: RulerOptions['position']
     const hovered = document.querySelectorAll(':hover');
     return candidate(hovered.item(hovered.length - 1));
   }
+  let pending: Element | null = null, displayed: Element | null = null;
+  let hoverTimer = 0;
+  function resetHover() {
+    clearTimeout(hoverTimer);
+    hoverTimer = 0;
+    pending = displayed = null;
+    previewPoint = null;
+    tooltip.hidden = true;
+  }
+  // Commit one target and cursor position for both the marks and the card.
+  function stableHover(el: Element | null) {
+    if (displayed && displayed !== el && (!displayed.isConnected || !displayed.getClientRects().length)) {
+      resetHover();
+    }
+    if (pending !== el) {
+      clearTimeout(hoverTimer);
+      pending = el;
+      hoverTimer = el === displayed ? 0 : window.setTimeout(() => {
+        hoverTimer = 0;
+        schedule();
+      },hoverDelay);
+    }
+    if (!hoverTimer) {
+      displayed = el;
+      previewPoint = point;
+      if (!el) tooltip.hidden = true;
+    }
+    return displayed;
+  }
+  let markKey = '';
+  function clearMarks() {
+    if (!markKey) return;
+    markKey = '';
+    marks.replaceChildren();
+  }
   function paint() {
     frame = 0;
     if (locked && (!locked.isConnected || !locked.getClientRects().length)) {
       close();
       return;
     }
-    const hovered = controlHeld || (locked && altHeld) ? hoveredElement() : null;
+    const hovered = controlHeld ? stableHover(hoveredElement()) : locked && altHeld ? hoveredElement() : null;
     const target = locked || hovered;
     const peer = locked && hovered !== locked ? hovered : null;
     watch([target,peer].filter(e => e !== null));
-    const layer = document.createDocumentFragment();
-    if (target) {
-      const rect = target.getBoundingClientRect();
+    if (!target) {
+      clearMarks();
+      return;
+    }
+
+    const rect = target.getBoundingClientRect();
+    const css = getComputedStyle(target);
+    const other = peer?.getBoundingClientRect();
+    const peerCss = peer && getComputedStyle(peer);
+    const outer = locked && !peer ? parentOf(target)?.getBoundingClientRect() : null;
+    const radius = locked ? '' : css.borderRadius;
+    const peerRadius = peerCss?.borderRadius;
+    if (locked) view.describe(locked,rect,css);
+
+    // Cursor motion can move the tooltip without changing any of the marks.
+    const showTip = controlHeld && hovered;
+    const showSize = locked && !peer && !showTip;
+    const key = JSON.stringify([rect,other,outer,radius,peerRadius,!!locked,controlHeld,!!showSize,innerWidth,innerHeight]);
+    if (markKey !== key) {
+      markKey = key;
+      const layer = document.createDocumentFragment();
+      if (other) {
+        box(other,controlHeld ? 'peer preview' : 'peer',layer).style.borderRadius = peerRadius ?? '';
+      }
       const visible = rect.bottom > 0 && rect.top < innerHeight && rect.right > 0 && rect.left < innerWidth;
       if (visible) {
-        if (peer) {
-          const other = peer.getBoundingClientRect();
-          box(other,'peer',layer).style.borderRadius = getComputedStyle(peer).borderRadius;
-          compare(layer,rect,other);
-        }
+        if (other) compare(layer,rect,other);
         if (locked && !peer) {
-          const outer = parentOf(target)?.getBoundingClientRect();
           if (outer && rect.left > outer.left) {
             box({left:outer.left,top:rect.top+rect.height/2,width:rect.left-outer.left,height:0},'guide horizontal',layer);
           }
@@ -83,25 +139,30 @@ export function install(host: HTMLDivElement, position: RulerOptions['position']
           for (const left of [rect.left,rect.right]) for (const top of [rect.top,rect.bottom]) {
             box({left,top,width:7,height:7},'handle',layer);
           }
+          if (showSize) {
+            const size = fmt(rect.width) + ' × ' + fmt(rect.height);
+            const y = rect.bottom+33<innerHeight ? rect.bottom+20 : rect.top-19;
+            label(layer,size,rect.left+rect.width/2,y);
+          }
         }
-        const outline = box(rect,locked ? 'outline' : 'outline preview',layer);
-        if (!locked) outline.style.borderRadius = getComputedStyle(target).borderRadius;
-        if (!peer) {
-          const size = fmt(rect.width) + ' × ' + fmt(rect.height);
-          const name = nameOf(target);
-          const text = locked ? size : (name.length > 24 ? name.slice(0,23)+'…' : name) + '  ' + size;
-          const y = locked && rect.bottom+33<innerHeight ? rect.bottom+20 : rect.top-19;
-          label(layer,text,rect.left+rect.width/2,!locked && y < 12 ? rect.top+16 : y);
-        }
+        box(rect,locked ? 'outline' : 'outline preview',layer).style.borderRadius = radius;
       }
-      if (locked) view.describe(locked,rect,getComputedStyle(locked));
+      marks.replaceChildren(layer);
     }
-    marks.replaceChildren(layer);
+    if (showTip) {
+      showTooltip(tooltip,other ?? rect,peerCss ?? css,previewPoint,panel,marks,other ? rect : undefined);
+    }
   }
   function schedule() {
     if (tracking && !frame) frame = requestAnimationFrame(paint);
   }
+  function onMotionEnd(event: Event) {
+    // An ancestor can animate inherited styles without resizing the hovered element.
+    const source = event.target;
+    if (source instanceof Element && watched.some(el => source.contains(el))) schedule();
+  }
   function sync() {
+    if (!controlHeld) resetHover();
     if (!locked && !controlHeld) {
       tracking?.abort();
       tracking = null;
@@ -109,7 +170,7 @@ export function install(host: HTMLDivElement, position: RulerOptions['position']
       cancelAnimationFrame(frame);
       frame = 0;
       watch([]);
-      marks.replaceChildren();
+      clearMarks();
       return;
     }
     if (!tracking) {
@@ -117,6 +178,9 @@ export function install(host: HTMLDivElement, position: RulerOptions['position']
       const opts = {capture:true, signal:tracking.signal};
       window.addEventListener('scroll',schedule,opts);
       window.addEventListener('resize',schedule,opts);
+      for (const type of ['transitionend','transitioncancel','animationend','animationcancel']) {
+        window.addEventListener(type,onMotionEnd,opts);
+      }
       mutations.observe(document.documentElement,{subtree:true,attributes:true,childList:true,characterData:true});
     }
     schedule();
@@ -130,6 +194,7 @@ export function install(host: HTMLDivElement, position: RulerOptions['position']
   }
   function select(el: Element | null) {
     if (!el) return;
+    if (displayed && displayed !== el) resetHover();
     locked = el;
     view.invalidate();
     panel.hidden = false;
@@ -157,6 +222,7 @@ export function install(host: HTMLDivElement, position: RulerOptions['position']
   },listen);
   document.documentElement.addEventListener('pointerleave',() => {
     point = null;
+    resetHover();
     schedule();
   },{signal:lifetime.signal});
 

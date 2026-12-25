@@ -3,7 +3,8 @@ export const template = `
   *{box-sizing:border-box}
   [hidden]{display:none!important}
   .stage{--distance:#e34220;font:13px/1.5 system-ui,sans-serif;color:#23252b;
-    position:absolute;inset:0;overflow:hidden;direction:ltr;user-select:none;pointer-events:none}
+    position:absolute;inset:0;overflow:clip;direction:ltr;user-select:none;pointer-events:none}
+  .marks{position:absolute;inset:0;contain:strict;pointer-events:none}
   button{display:flex;align-items:center;gap:7px;justify-content:center;border:none;border-radius:10px;
     padding:0 10px;min-height:36px;font:500 13px system-ui,sans-serif;background:transparent;color:inherit;cursor:pointer}
   button:hover{background:#ffffff20}
@@ -21,6 +22,33 @@ export const template = `
   .measure.y:before{inset:0 -4px;border-inline:none;border-block:1px solid var(--distance)}
   @media(pointer:coarse){button{min-width:44px;min-height:44px}}
   .stage{--accent:#00ba99;--line:#354244;--soft:#b4c3c3;--field:#283538}
+  .tooltip{position:absolute;left:0;top:0;z-index:3;width:min(260px,100% - 16px);border-radius:14px;
+    overflow:hidden;background:#fff;color:#172123;pointer-events:none;
+    box-shadow:0 0 0 1px #10242814,0 2px 5px #1024280d,0 10px 28px -5px #10242830;
+    font:500 12px/18px -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+    font-variant-numeric:tabular-nums}
+  @media (prefers-reduced-motion:no-preference){
+    .tooltip{animation:appear 100ms ease-out}
+    .tooltip.moving{transition:transform 150ms cubic-bezier(.22,.8,.3,1)}
+    @keyframes appear{from{opacity:0}to{opacity:1}}
+  }
+  .geometry,.corner,.font-info,.ink{display:flex;align-items:center;gap:7px}
+  .geometry{padding:10px 14px;justify-content:space-between;flex-wrap:wrap;gap:4px 8px}
+  .tooltip .size{font-size:13px;line-height:24px;color:#677478;white-space:nowrap}
+  .size b{color:#172123;font-size:20px;font-weight:600;letter-spacing:-.6px}
+  .size i{margin-inline:2px;font:400 17px/1 system-ui;color:#849195}
+  .corner{gap:5px;min-width:0;color:#485457;overflow-wrap:anywhere}
+  .corner svg{flex:none;color:#738085}
+  .font-info{padding:8px 14px 0;border-top:1px solid #e8ebec;background:#f7f9f9}
+  .family{font-size:13px;font-weight:600;flex:1;display:-webkit-box;-webkit-box-orient:vertical;
+    -webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+  .ink{gap:5px;max-width:48%;color:#536064}
+  .ink i{width:12px;height:12px;flex:none;border-radius:4px;box-shadow:inset 0 0 0 1px #0c18221f}
+  .ink b{font:500 12px/16px ui-monospace,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .metrics{display:flex;flex-wrap:wrap;padding:7px 14px 10px;background:#f7f9f9;gap:8px}
+  .metrics div{flex:1;white-space:nowrap}
+  .metrics small,.metrics span{display:block}
+  .metrics small{font-size:11px;line-height:16px;color:#677478;font-weight:400;margin-bottom:1px}
   .panel{position:absolute;z-index:2;top:0;right:0;bottom:0;width:min(336px,92vw);border-radius:0;
     display:flex;flex-direction:column;pointer-events:auto;background:#1c272a;color:#f4faf9;
     box-shadow:0 0 0 1px #ffffff1a,-4px 0 18px #0002;color-scheme:dark;
@@ -78,7 +106,7 @@ export const template = `
   .guide{position:absolute;border-color:var(--accent);opacity:.75}
   .guide.vertical{border-left:1px dashed var(--accent)}
   .guide.horizontal{border-top:1px dashed var(--accent)}
-  .outline.preview{background:#13b99a12;box-shadow:0 0 0 2px var(--accent)}
+  .marks .preview{box-shadow:inset 0 0 0 1px #ed2778,0 0 0 1px #ed2778,0 0 0 2px #ffffffd9}
   .placement{display:flex;gap:1px;padding:2px;background:#131c1f;border-radius:8px;margin-right:5px}
   .placement button{width:26px;min-height:24px;color:#afc2c1}
   .placement button[aria-pressed=true]{background:#214940;color:#72f4d7}
@@ -106,6 +134,27 @@ export const template = `
 </style>
 <div class="stage" lang="zh-CN">
   <div class="marks" aria-hidden="true"></div>
+  <div class="tooltip" hidden aria-hidden="true">
+    <div class="geometry">
+      <span class="size"><b class="width"></b> <i>×</i> <b class="height"></b> px</span>
+      <div class="corner">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+          <path d="M2 12V8a6 6 0 0 1 6-6h4"/><path d="M2 4V2h2" stroke-opacity=".45"/>
+        </svg>
+        <span class="radius"></span>
+      </div>
+    </div>
+    <div class="font-info">
+      <span class="family"></span>
+      <div class="ink"><i></i><b></b></div>
+    </div>
+    <div class="metrics">
+      <div><small>字号</small><span class="font-size"></span></div>
+      <div><small>字重</small><span class="weight"></span></div>
+      <div><small>行高</small><span class="line-height"></span></div>
+      <div><small>字距</small><span class="spacing"></span></div>
+    </div>
+  </div>
   <aside class="panel" hidden aria-label="元素设计属性">
     <div class="head">
       <div class="tabs">

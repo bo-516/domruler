@@ -103,6 +103,207 @@ test('ES module, idempotent mount and cleanup of shortcut listeners', async t =>
   assert.equal(await page.evaluate(() => window.clicks), 1);
 });
 
+test('Control shows rendered size, corners and computed typography beside the hovered element', async t => {
+  const {page,ruler} = await open(t);
+  await page.setViewportSize({width:390,height:600});
+  await page.setContent(`
+    <style>
+      body { margin:0; font:600 17px/23px "Test Family",sans-serif; letter-spacing:1px }
+      #first { width:100px; height:32px; padding:4px; border-radius:4px 8px 12px 16px; color:rgba(32,33,31,.7) }
+      #last { position:fixed; bottom:0; right:0; width:56px; height:44px; border-radius:50% }
+    </style>
+    <div id="first">First</div><div id="last">Last</div><p class="example-class">Example</p>
+  `);
+  await page.addScriptTag({path:'dist/ui-ruler.js'});
+  const tip = ruler.locator('.tooltip');
+  await page.locator('#first').hover();
+  assert(await tip.isHidden());
+  await page.keyboard.down('Control');
+  await tip.waitFor();
+  assert.doesNotMatch(await tip.innerText(),/div|#first/);
+  assert.deepEqual(await tip.locator('span').allTextContents(),[
+    '108 × 40 px','4px 8px 12px 16px','Test Family','17px','600','23px','1px'
+  ]);
+  assert.equal(await tip.locator('.ink').textContent(),'#20211F 70%');
+  const first = await tip.boundingBox();
+  assert(first.x >= 0 && first.y > 40);
+  assert.equal(await tip.evaluate(el => getComputedStyle(el).pointerEvents),'none');
+  assert(await ruler.locator('.panel').isHidden());
+  await page.locator('#first').evaluate(el => el.style.fontSize = '20px');
+  await tip.getByText('20px',{exact:true}).waitFor();
+  await page.locator('#last').hover();
+  await tip.getByText('50%',{exact:true}).waitFor();
+  assert.equal(await tip.locator('.radius').textContent(),'50%');
+  assert.equal(await tip.locator('.ink').textContent(),'#000000');
+  const last = await tip.boundingBox();
+  assert(last.x + last.width <= 390 && last.y + last.height < 556);
+  await page.locator('.example-class').hover();
+  await tip.getByText('0px',{exact:true}).waitFor();
+  assert.doesNotMatch(await tip.innerText(),/example-class/);
+  await page.mouse.move(200,300);
+  await tip.waitFor({state:'hidden'});
+  await page.locator('#last').hover();
+  await tip.waitFor();
+  await page.keyboard.up('Control');
+  assert(await tip.isHidden());
+});
+
+test('stationary preview refreshes after CSS transitions and animations finish', async t => {
+  const {page,ruler} = await open(t);
+  await page.setContent(`<!doctype html>
+    <style>
+      section { margin:80px; width:300px; height:100px; font-size:12px; transition:font-size 60s }
+      section:hover { font-size:24px }
+      @keyframes round { from { border-radius:0 } to { border-radius:16px } }
+      section.round { animation:round 60s forwards }
+    </style>
+    <section>Text</section>
+  `);
+  await page.addScriptTag({path:'dist/ui-ruler.js'});
+  const section = page.locator('section');
+  const tip = ruler.locator('.tooltip');
+  await page.keyboard.down('Control');
+  await section.hover();
+  await tip.waitFor();
+  const finish = () => section.evaluate(el => el.getAnimations()[0].finish());
+  await finish();
+  await tip.getByText('24px',{exact:true}).waitFor();
+  await section.evaluate(el => el.classList.add('round'));
+  await page.waitForFunction(() => document.querySelector('section').getAnimations()[0]?.currentTime > 50);
+  await finish();
+  await tip.getByText('16px',{exact:true}).waitFor();
+  assert.equal(await ruler.locator('.preview').evaluate(el => el.style.borderRadius),'16px');
+});
+
+test('tooltip leaves all four parent-child distances visible', async t => {
+  const {page,ruler} = await open(t);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.setContent(`<!doctype html>
+    <section style="margin:100px;width:400px;height:300px;display:grid;place-items:center">
+      <span style="width:150px;height:60px">Text</span>
+    </section>
+  `);
+  await page.addScriptTag({path:'dist/ui-ruler.js'});
+  await page.locator('section').click({...ctrl,position:{x:10,y:10}});
+  await page.locator('section > span').hover();
+  await page.keyboard.down('Control');
+  await ruler.locator('.distance').nth(3).waitFor();
+  const tip = await ruler.locator('.tooltip').boundingBox();
+  assert(tip);
+  for (const label of await ruler.locator('.distance').all()) {
+    const box = await label.boundingBox();
+    assert(box.x >= tip.x+tip.width || box.x+box.width <= tip.x ||
+      box.y >= tip.y+tip.height || box.y+box.height <= tip.y, 'tooltip covers a distance');
+  }
+});
+
+test('full viewport preview paints inside the viewport', async t => {
+  const {page,ruler} = await open(t);
+  await page.setContent('<!doctype html><style>body{margin:0}</style><section style="height:100vh"></section>');
+  await page.addScriptTag({path:'dist/ui-ruler.js'});
+  await page.mouse.move(720,470);
+  const edge = () => page.screenshot({clip:{x:700,y:0,width:40,height:4}});
+  const before = await edge();
+  await page.keyboard.down('Control');
+  await ruler.locator('.preview').waitFor();
+  assert(!(await edge()).equals(before), 'top edge should show the preview outline');
+});
+
+test('outline and tooltip commit the same hover together and cancel on release', async t => {
+  const {page,ruler} = await open(t);
+  const now = Date.now();
+  await page.clock.install({time:now});
+  await page.clock.pauseAt(now+1000);
+  await page.setContent(`<!doctype html>
+    <style>body{margin:0;display:flex;gap:10px}section{height:80px}</style>
+    <section style="width:100px"></section><section style="width:200px"></section>
+    <section style="width:300px"></section>
+  `);
+  await page.addScriptTag({path:'dist/ui-ruler.js'});
+  const tip = ruler.locator('.tooltip');
+  const preview = ruler.locator('.preview');
+  const widths = () => ruler.evaluate(host => {
+    const root = host.shadowRoot;
+    const card = root.querySelector('.tooltip');
+    return [
+      root.querySelector('.preview')?.getBoundingClientRect().width ?? null,
+      card.hidden ? null : Number(card.querySelector('.width').textContent)
+    ];
+  });
+  const move = async (x,ms) => {
+    await page.mouse.move(x,40);
+    await page.clock.runFor(ms);
+  };
+  await page.keyboard.down('Control');
+  await move(20,32);
+  assert.deepEqual(await widths(),[null,null]);
+  await move(70,44);
+  assert.deepEqual(await widths(),[100,100]);
+  const first = await tip.elementHandle();
+  const firstOutline = await preview.elementHandle();
+  const position = await tip.boundingBox();
+  await move(105,32);
+  assert.deepEqual(await widths(),[100,100]);
+  await move(160,32);
+  assert.deepEqual(await widths(),[100,100]);
+  await move(400,32);
+  assert.deepEqual(await widths(),[100,100]);
+  assert(await firstOutline.evaluate(el => el.isConnected));
+  assert.deepEqual(await tip.boundingBox(),position);
+  await page.clock.runFor(44);
+  assert.deepEqual(await widths(),[300,300]);
+  assert(await first.evaluate(el => el.isConnected));
+  assert.equal(await tip.count(),1);
+  await move(20,32);
+  await page.keyboard.up('Control');
+  assert.deepEqual(await widths(),[null,null]);
+  await page.clock.runFor(120);
+  assert.deepEqual(await widths(),[null,null]);
+});
+
+test('marks preserve page geometry, scroll bounds and hover at the viewport edge', async t => {
+  const {page,ruler} = await open(t);
+  await page.setContent(`<!doctype html>
+    <style>
+      body { margin:0; display:grid; grid-template-columns:2fr 1fr; height:100vh }
+      section:hover { background:#eee }
+    </style>
+    <section id="left"></section><section id="right"></section>
+  `);
+  await page.evaluate(() => {
+    const sections = [...document.querySelectorAll('section')];
+    const root = document.documentElement;
+    window.layouts = new Set();
+    function sample() {
+      window.layouts.add(JSON.stringify([
+        root.scrollWidth,root.scrollHeight,scrollX,scrollY,
+        ...sections.map(el => el.getBoundingClientRect())
+      ]));
+      requestAnimationFrame(sample);
+    }
+    sample();
+  });
+  await page.addScriptTag({path:'dist/ui-ruler.js'});
+  await page.mouse.move(1438,938);
+  await page.keyboard.down('Control');
+  const preview = ruler.locator('.preview');
+  await preview.waitFor();
+  const original = await preview.elementHandle();
+  await page.mouse.move(1160,640,{steps:12});
+  assert(await original.evaluate(el => el.isConnected));
+  assert(await page.locator('#right').evaluate(el => el.matches(':hover')));
+  await page.mouse.move(250,300);
+  await ruler.locator('.tooltip .width').getByText('960',{exact:true}).waitFor();
+  await page.mouse.click(250,300);
+  await ruler.locator('.panel').waitFor();
+  await page.mouse.move(1000,300);
+  await ruler.locator('.peer').waitFor();
+  await page.keyboard.up('Control');
+  await ruler.locator('.handle').first().waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => window.layouts.size),1);
+});
+
 test('Control measures a stationary peer, preserves selection and follows pointer and layout changes', async t => {
   const { page, ruler } = await open(t);
   await page.setContent(`
@@ -132,6 +333,10 @@ test('Control measures a stationary peer, preserves selection and follows pointe
   assert.equal(await values.count(),0);
   await page.keyboard.down('Control');
   await check([20,51,228]);
+  const tip = ruler.locator('.tooltip');
+  await tip.waitFor();
+  assert.doesNotMatch(await tip.innerText(),/#text/);
+  assert.equal(await tip.locator('.size').innerText(),'64 × 22 px');
   assert.equal(await ruler.locator('.projection').count(),2);
   assert.equal(await ruler.locator('.title').innerText(),'div#selected');
   assert.equal(await ruler.locator('.handle').count(),0);
@@ -153,6 +358,7 @@ test('Control measures a stationary peer, preserves selection and follows pointe
   await check([24,51,228]);
   await page.keyboard.down('Alt');
   await page.keyboard.up('Control');
+  await tip.waitFor({state:'hidden'});
   await check([24,51,228]);
   await page.keyboard.up('Alt');
   await check([]);
@@ -160,6 +366,7 @@ test('Control measures a stationary peer, preserves selection and follows pointe
   await check([24,51,228]);
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
   await check([]);
+  assert(await tip.isHidden());
   await page.keyboard.up('Control');
 });
 
@@ -184,7 +391,7 @@ test('Control previews before click, release clears preview, selected panel stay
   const panel = ruler.locator('.panel');
   const preview = ruler.locator('.preview');
   const first = page.locator('h2').first(), second = page.locator('h2').nth(1);
-  // The overlay is replaced on repaint. Read both boxes in the same frame.
+  // Read both boxes in the same frame.
   const waitForPreview = index => page.waitForFunction(({selector,index}) => {
     const mark = document.querySelector(selector).shadowRoot.querySelector('.preview');
     const target = document.querySelectorAll('h2')[index];

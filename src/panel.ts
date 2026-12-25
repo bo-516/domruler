@@ -1,4 +1,4 @@
-import { fmt, node, nameOf, parentOf } from './dom.js';
+import { colorParts, fmt, node, nameOf, parentOf, primaryFont } from './dom.js';
 import { renderSources } from './trace.js';
 
 export function createPanel(root: ShadowRoot, schedule: () => void) {
@@ -71,9 +71,8 @@ export function createPanel(root: ShadowRoot, schedule: () => void) {
     return wrap;
   }
   function colorCell(label: string, value: string, prop: string) {
-    const m = value.match(/^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/);
-    const hex = m ? '#' + m.slice(1,4).map(c => Number(c).toString(16).padStart(2,'0')).join('').toUpperCase() : value;
-    return cell(label,hex,prop,null,m ? fmt(Number(m[4] ?? 1)*100)+'%' : '',value);
+    const {hex,opacity} = colorParts(value);
+    return cell(label,hex,prop,null,opacity,value);
   }
   function alignment(css: CSSStyleDeclaration) {
     const wrap = cell('对齐',css.textAlign,'text-align');
@@ -124,7 +123,6 @@ export function createPanel(root: ShadowRoot, schedule: () => void) {
         ? '<svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 5V2h12v3M8 2v12M5 14h6"/></svg>'
         : '<svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M5 1v14M11 1v14M1 5h14M1 11h14"/></svg>';
       root.querySelector<HTMLButtonElement>('.parent')!.disabled = !parent || parent === document.documentElement;
-      const family = css.fontFamily.split(',')[0].replace(/["']/g,'');
       const groups = [
         group('位置',
           [cell('相对父级',x,null,'X'),cell(' ',y,null,'Y')],
@@ -139,7 +137,7 @@ export function createPanel(root: ShadowRoot, schedule: () => void) {
         group('外观',
           [cell('不透明度',fmt(Number(css.opacity)*100)+'%','opacity','◩'),cell('圆角',css.borderRadius,'border-radius','◜')]),
         group('排版',
-          [cell('',family,'font-family')],
+          [cell('',primaryFont(css),'font-family')],
           [cell('字重',css.fontWeight,'font-weight'),cell('字号',css.fontSize,'font-size')],
           [cell('行高',css.lineHeight,'line-height'),cell('字间距',css.letterSpacing,'letter-spacing')],
           [alignment(css)]),
