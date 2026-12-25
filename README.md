@@ -1,71 +1,104 @@
-# dom-ruler
+# domruler
 
-Inspect DOM elements, measure spacing, and trace CSS inheritance with **Control + click**. No browser extension or runtime dependencies.
+[English](https://github.com/bo-516/domruler#readme) | [中文](https://github.com/bo-516/domruler/blob/main/README.zh-CN.md)
 
-按住 **Control** 悬停，元素旁会显示宽高、圆角、字体、字号、字重、行高和字距。点击锁定元素后，可在面板查看详细样式。继续按住 **Control** 移向另一个元素即可同时查看它的属性和两者的间距，松开后浮窗消失，恢复尺寸标注。无需浏览器扩展或后台服务。
+[![npm version](https://img.shields.io/npm/v/@dravenlee/domruler)](https://www.npmjs.com/package/@dravenlee/domruler)
+[![npm downloads](https://img.shields.io/npm/dm/@dravenlee/domruler)](https://www.npmjs.com/package/@dravenlee/domruler)
+[![CI](https://github.com/bo-516/domruler/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bo-516/domruler/actions/workflows/ci.yml)
 
-## 普通 HTML
+> **Measure the space between two elements right on the page.**
 
-通过 npm 安装后，将 `node_modules/@dravenlee/domruler/dist/ui-ruler.js` 复制到 HTML 所在目录，在页面中引入一次。也可直接使用源码构建出的 `dist/ui-ruler.js`。支持离线打开本地 HTML。
+Hold **Control**, click the first element, then hover over the second. The orange number shows the gap in CSS pixels. In the example below, the two prints are **24 px** apart. The panel stays on the first print while the floating card shows the second print’s size, corner radius and typography.
 
-```html
-<script defer src="./ui-ruler.js" data-position="right"></script>
+![The first print is outlined in teal, the second in pink. The ruler between them reads 24 px.](https://raw.githubusercontent.com/bo-516/domruler/main/media/measure.png)
+
+domruler runs in the browser, including on local HTML files. It has no runtime dependencies and needs no extension or server. The inspector UI is in Chinese.
+
+## Try the demo
+
+Use Node.js 24 and pnpm 11.
+
+```sh
+git clone https://github.com/bo-516/domruler.git
+cd domruler
+pnpm install --frozen-lockfile
+pnpm build
 ```
 
-加载后页面保持原样。点击选中后，属性面板默认停靠在右侧。通过面板顶部的三个按钮切换到左侧、右侧或底部。同一页面内关闭面板或换选元素都会保留当前位置。可用 `data-position="left"` 或 `data-position="bottom"` 指定初始位置。
+Open [`demo/index.html`](https://github.com/bo-516/domruler/blob/main/demo/index.html) from your local checkout. On a wide screen, Control-click the sunset and hover over the flower with Control held. Release Control to see the sunset’s dimensions again. Press **Esc** to close the inspector.
 
-## 工程项目
-
-npm 包名为 `@dravenlee/domruler`。
+## Install
 
 ```sh
 npm install -D @dravenlee/domruler
 ```
 
-如果只需要自动加载，在客户端的开发入口引入即可。
+### In a web app
+
+Import the auto entry once in your development-only client entry point.
 
 ```js
 import '@dravenlee/domruler/auto'
 ```
 
-需要控制生命周期时，使用具名导出。主入口可以在服务端导入，实际挂载应在浏览器端执行。
+If development and production share an entry point, load the inspector only during development. In Vite, use the built-in `DEV` flag.
 
-```ts
+```js
+if (import.meta.env.DEV) {
+  import('@dravenlee/domruler/auto')
+}
+```
+
+### In a local HTML file
+
+Copy `node_modules/@dravenlee/domruler/dist/ui-ruler.js` next to your HTML file. If you built from source, use `dist/ui-ruler.js`. Add this script once, then open the file offline.
+
+```html
+<script defer src="./ui-ruler.js" data-position="right"></script>
+```
+
+### Mount and remove the inspector
+
+Use the main entry if you need to control when the inspector runs. It is safe to import during server rendering. Call `mount()` in the browser.
+
+```js
 import { mount } from '@dravenlee/domruler'
 
-const ruler = mount({ position: 'right' })
+const ruler = mount({ position: 'bottom' })
 
-// 在应用卸载或热更新时调用
+// Call this when the page or component unmounts.
 ruler.destroy()
 ```
 
-同一页面重复挂载返回已有实例，位置参数仅在首次挂载时生效。`destroy()` 移除面板、观察器与事件监听器，允许再次挂载。
+Both `position` and `data-position` accept `'left'`, `'right'` (default) or `'bottom'`. Repeated calls to `mount()` return the same instance and keep its current position. `destroy()` removes the overlay, listeners and observers. You can mount again later.
 
-## 操作
+## Controls
 
-| 操作 | 结果 |
+| Action | Result |
 | --- | --- |
-| 按住 Control 悬停 | 指向同一元素 40 毫秒后，线框与浮窗同步更新。快速划过其他元素时保留上一次预览，松开即隐藏 |
-| Control + 点击 | 直接检查或换选元素。macOS 使用 Control 键 |
-| 锁定后按住 Control 悬停其他元素 | 同时显示间距及对应边缘偏移，单位为 CSS px。只想测距时可用 Option / Alt |
-| 面板顶部位置按钮 | 切换左侧、右侧或底部停靠 |
-| 面板顶部向上箭头 | 选中 DOM 父级 |
-| 点击样式值 | 查看该属性的计算值、匹配声明、继承链与 CSS 变量 |
-| CSS 页签 | 查看并复制选中元素的常用计算样式 |
-| Esc | 清除线框并关闭面板 |
+| Hold **Control** and hover | Preview the element under the pointer. The outline and card switch together after 40 ms on the same element. |
+| **Control + click** | Select an element and open the design panel (设计). Click another with Control held to switch. |
+| Hold **Control** over a second element | Measure the gap and edge offsets. Use **Alt** or **Option** for measurements alone. |
+| Click **↑** in the panel | Select the parent element. |
+| Click a style value | Open the source panel (来源) for matching declarations, inherited values and CSS variables. |
+| Open **CSS** | Copy common computed styles for the selection. |
+| Click a docking button | Move the panel to the left, right or bottom. |
+| Press **Esc** | Clear the selection and close the panel. |
 
-按住 Control 时，玫红色线框标出悬停元素，青绿色线框标出已锁定的元素。线框显示元素在视口中的外接矩形，X、Y 相对父元素的外接矩形。橙红色线条显示实测间距，可能与 CSS 的 margin 或 gap 不同。面板只读，不修改选中元素。
+Use **Control** on macOS too. The inspector takes over Control-click while mounted, so enable it only on development or review pages.
 
-样式来源根据浏览器允许读取的 CSS 规则推断。跨域样式表、复杂嵌套、容器查询或动画可能影响溯源，请以浏览器计算值为准。检查范围为当前文档，不穿透 iframe。启用后会占用 Control + 点击手势，建议仅在开发或验收页面引入。
+## Where did that color come from?
 
-## 本地开发
+In the demo, Control-click the caption **山谷落日**, then click its text color in the design panel. The heading inherits its color through `figcaption` and `figure` from `body`. The source panel follows `var(--title)` to `var(--ink)` and finally to **`#20211f`**.
 
-在源码仓库中使用 Node.js 24 和 pnpm 11。测试通过 Playwright Core 调用本机 Chrome，也可用 `CHROME_PATH` 指定 Chromium 可执行文件。
+![The source panel traces the selected heading’s inherited color through two CSS variables to #20211f.](https://raw.githubusercontent.com/bo-516/domruler/main/media/trace.png)
 
-```sh
-pnpm install --frozen-lockfile
-pnpm build
-pnpm test
-```
+## Reading the measurements
 
-构建后打开 `demo/index.html` 即可试用。修改 `src/` 中的 TypeScript 源码后重新构建。根目录的 `ui-ruler.js` 是兼容旧引用路径的构建副本。
+- Width and height come from the element’s bounding rectangle in the viewport. X and Y are offsets from the parent’s rectangle. The visible gap can differ from a CSS `margin` or `gap`.
+- The source panel uses rules the browser allows it to read. Cross-origin stylesheets, nesting, container queries and animations can leave the trace incomplete. Check the computed value when in doubt.
+- The inspector reads the current document, leaves the selected element unchanged and stops at iframe boundaries.
+
+## Development
+
+Run `pnpm typecheck` and `pnpm test`. The tests build the package and launch Chrome through Playwright Core. Set `CHROME_PATH` to use another Chromium executable. See [CONTRIBUTING.md](https://github.com/bo-516/domruler/blob/main/CONTRIBUTING.md) for build and release instructions.
