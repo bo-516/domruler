@@ -1,6 +1,6 @@
 {
   "name": "@dravenlee/domruler",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Inspect rendered DOM styles, trace inherited CSS and measure spacing with a Control-click.",
   "type": "module",
   "packageManager": "pnpm@11.7.0",
