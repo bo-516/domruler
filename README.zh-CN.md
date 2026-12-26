@@ -27,6 +27,34 @@ pnpm build
 
 在本地打开 [`demo/index.html`](https://github.com/bo-516/domruler/blob/main/demo/index.html)。把窗口拉宽，让两张图并排显示，按住 Control 点击日落图，再移向花朵。松开 Control，日落图的尺寸标注就会恢复。按 **Esc** 退出检查。
 
+## 让 Agent 整理可标注的 UI 设计稿
+
+在已加载 domruler 的页面上按 **Alt + Shift + D**（Mac 用 **⌥ ⇧ D**），或点击演示页的「生成设计稿」。光标在网页输入框中时快捷键暂停。
+
+提示词已自动准备好。按 **Enter** 或点右下角的箭头，在桌面应用里确认发送。点左下角的眼睛可预览完整提示词。右下角菜单可用 **↑ ↓** 切换 Codex、Claude 或 Cursor，按 **Enter** 选定，**Esc** 先收起菜单再关闭弹窗。浏览器允许本地存储时会记住上次选择的 Agent。
+
+**在线更新**默认发送页面路径、视口尺寸、可用的状态线索和一段短指令。Agent 每次先查 npm 的 `latest`，按确切版本从 jsDelivr 读取 [Skill 主文件](skills/ui-design-board/SKILL.md)。遇到复杂分支才读[状态筛选](skills/ui-design-board/references/states.md)，新建时可直接复制 [HTML 画布模板](skills/ui-design-board/assets/board.html)。同一任务固定版本，页面自身不会为此联网。发布新的 npm 版本并更新 `latest` 后，下次任务即可获取新规则。
+
+**离线使用**适合无法联网或需要固定版本的场景。点「查看提示词」选择「离线使用」，即可发送或复制构建时内置的核心规则、各专题摘要和完整模板。这份提示词也保存在 `dist/agent-prompt.txt`。两种方式均无需安装 Skill。
+
+仅在 `http:`、`https:` 和 `file:` 页面中自动附上地址，略去网址中的账号、查询参数和片段。本地 HTML 会将所在文件夹交给 Codex 或 Claude。浏览器可能要求允许打开外部应用。如果应用未打开或长提示词被截断，点复制按钮，在 Agent 中粘贴完整内容。也可通过 `document.dispatchEvent(new Event('domruler:design'))` 打开弹窗。
+
+两种模式都会在弹窗出现前采集少量可见结构，如弹窗位置和尺寸、选中标签的序号、滚动位置，以及列表项、按钮、错误和加载提示的抽样数量。结构摘要不带页面正文、表单值或截图。两个状态结构相同时，可在页面上提供**允许公开**的标识，如 `<html data-domruler-state="cancel-failed">`。标识以英文字母开头，限 40 个英文字母、数字、短横线或下划线。请勿在标识和页面路径中放入敏感数据。
+
+如需在 Codex 内独立调用，可将 `skills/ui-design-board` 目录复制到 `~/.codex/skills/`，把构建后的 `dist/ui-ruler.js` 放入该 Skill 的 `assets/`，在新对话里使用。
+
+> 用 $ui-design-board 把当前页面的选购流程做成可离线打开的设计稿。关键步骤并排展示，保留弹层的背景，规格选中和售罄放在组件区。用 domruler 验证间距。
+
+设计稿保存在源 HTML 旁的 `design/` 目录。以 `shop/cart.html` 为例，编号小于或等于 0 时生成 `shop/design/cart.html`，编号为 2 时生成 `shop/design/cart-2.html`。未指定编号时，新稿从 0 开始取首个未占用的编号。更新已有设计稿时沿用原路径。没有本地 HTML 时使用工作目录，缺少 HTML 文件名时用 `index`。
+
+每张画板按实际 CSS 像素展示，可通过画板名称定位。没有本地 domruler 脚本时，可用浏览器开发者工具检查。
+
+### Agent 可用的画板工具
+
+[Node 示例](skills/ui-design-board/references/tools.md)展示了如何在现有 Playwright 环境中调用 `@dravenlee/domruler/board`。Agent 选择代表态，采集原页基准，写出触发和返回关系。渲染工具把目录、跳转和状态清单放进 HTML。校验工具断网打开本地稿，逐项核对原页。只运行可信模块和本地页面。原始截图保存在内存中，JSON 报告不含图片。缺少状态图或截图时会提示验证不完整。
+
+网页端不会加载 Node 工具。没有 Playwright 也能用模板制作并手工检查。
+
 ## 安装
 
 ```sh

@@ -1,4 +1,5 @@
 import { template } from './template.js';
+import { createAgentDialog } from './agent.js';
 import { parentOf, fmt } from './dom.js';
 import { box, compare, label } from './measure.js';
 import { createPanel } from './panel.js';
@@ -16,6 +17,7 @@ export function install(host: HTMLDivElement, position: RulerOptions['position']
   const lifetime = new AbortController();
   const listen = { capture: true, signal: lifetime.signal };
   const view = createPanel(root, schedule);
+  const agent = createAgentDialog(root);
   const find = (selector: string) => root.querySelector<HTMLElement>(selector)!;
   const marks = find('.marks'), panel = find('.panel'), tooltip = find('.tooltip');
   const positions = root.querySelectorAll<HTMLButtonElement>('[data-place]');
@@ -200,7 +202,23 @@ export function install(host: HTMLDivElement, position: RulerOptions['position']
     panel.hidden = false;
     sync();
   }
+  function openAgent() {
+    controlHeld = altHeld = false;
+    sync();
+    agent.open();
+  }
+  document.addEventListener('domruler:design', openAgent, {signal:lifetime.signal});
   function modifier(event: KeyboardEvent) {
+    if (agent.dialog.open) return;
+    if (event.type === 'keydown' && event.code === 'KeyD' && event.altKey && event.shiftKey &&
+        !event.ctrlKey && !event.metaKey && !event.isComposing && !event.defaultPrevented) {
+      const target = event.composedPath()[0];
+      if (target instanceof HTMLElement && (target.isContentEditable || target.matches('input,textarea,select'))) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (!event.repeat) openAgent();
+      return;
+    }
     if (event.repeat) return;
     if (event.key === 'Escape' && event.type === 'keydown' && tracking) {
       event.stopImmediatePropagation();
@@ -264,6 +282,7 @@ export function install(host: HTMLDivElement, position: RulerOptions['position']
   find('.parent').onclick = () => select(view.parent());
   return () => {
     lifetime.abort();
+    agent.dialog.close();
     close();
   };
 }

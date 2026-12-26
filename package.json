@@ -16,7 +16,14 @@
     "dist/index.js",
     "dist/index.d.ts",
     "dist/ui-ruler.js",
-    "dist/auto.d.ts"
+    "dist/auto.d.ts",
+    "dist/agent-prompt.txt",
+    "skills/ui-design-board/SKILL.md",
+    "skills/ui-design-board/agents/openai.yaml",
+    "skills/ui-design-board/assets/board.html",
+    "skills/ui-design-board/references/*.md",
+    "skills/ui-design-board/scripts/*.mjs",
+    "skills/ui-design-board/scripts/audit-board.js"
   ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -34,12 +41,16 @@
     "./ui-ruler.js": {
       "types": "./dist/auto.d.ts",
       "default": "./dist/ui-ruler.js"
+    },
+    "./board": {
+      "node": "./skills/ui-design-board/scripts/index.mjs"
     }
   },
   "sideEffects": [
     "./dist/ui-ruler.js"
   ],
   "scripts": {
+    "skill:review": "node scripts/review-skill.mjs",
     "typecheck": "tsc --noEmit",
     "build": "tsc && node scripts/build.mjs",
     "test": "pnpm run build && node --test test/*.test.mjs",
@@ -49,6 +60,7 @@
     "release:dry": "node scripts/publish.mjs --dry-run"
   },
   "devDependencies": {
+    "js-tiktoken": "1.0.21",
     "playwright-core": "^1.66.1",
     "rolldown": "^1.1.1",
     "semver": "^7.8.6",

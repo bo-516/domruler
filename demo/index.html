@@ -37,6 +37,7 @@
       <span>按住 <kbd>Control</kbd> 悬停查看属性，点击锁定</span>
       <span>锁定后按住 <kbd>Control</kbd> 测距</span>
       <span><kbd>Esc</kbd> 关闭</span>
+      <button type="button" id="design">生成设计稿　<kbd>Alt ⇧ D</kbd></button>
     </div>
   </header>
   <section>
@@ -78,6 +79,7 @@
 </main>
 <script>
   const gallery = document.querySelector('.gallery');
+  document.getElementById('design').onclick = () => document.dispatchEvent(new Event('domruler:design'));
   document.getElementById('sort').onclick = () => gallery.append(...Array.from(gallery.children).reverse());
 </script>
 </body>

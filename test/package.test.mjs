@@ -1,8 +1,11 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { posix, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { mount } from '@dravenlee/domruler';
+import { renderBoard } from '../skills/ui-design-board/scripts/render-board.mjs';
 
 const demo = new URL('../demo/index.html', import.meta.url);
 const selector = '#dom-ruler';
@@ -447,4 +450,338 @@ test('Control previews before click, release clears preview, selected panel stay
   await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
   await preview.waitFor({state:'detached'});
   await page.keyboard.up('Control');
+});
+
+test('offline handoff passes the standalone board prompt and current page to desktop agents', async t => {
+  const { page, ruler } = await open(t);
+  await page.goto(demo.href + '?token=private#secret');
+  const dialog = ruler.locator('dialog');
+  const shortcut = 'Alt+Shift+KeyD';
+  const prompt = (await readFile('dist/agent-prompt.txt','utf8')).trim();
+  await page.locator('h2').first().click(ctrl);
+  await page.keyboard.press(shortcut);
+  await dialog.waitFor();
+  assert.equal(await dialog.locator('textarea,input,[contenteditable]').count(),0);
+  assert(await dialog.locator('.send').evaluate(el=>el.matches(':focus')));
+  await dialog.locator('.preview-toggle').click();
+  await dialog.locator('[data-prompt=offline]').click();
+  const demoPath = fileURLToPath(demo).split(sep).join('/');
+  const expected = '目标页面：' + JSON.stringify(demoPath) +
+    '\n视口：1440 × 940 CSS px\n触发时的结构线索：{"buttons":2}\n\n' + prompt;
+  assert.equal(await dialog.locator('pre').textContent(),expected);
+  // Inspect the actual link dispatched by Enter, without launching a desktop app in CI.
+  await dialog.evaluate(el => {
+    el.addEventListener('click', event => {
+      if (event.target.tagName === 'A') {
+        event.preventDefault();
+        el.dataset.sent = event.target.href;
+      }
+    });
+  });
+  for (const [name,scheme,param,folder] of [
+    ['Codex','codex://new','prompt','path'], ['Claude','claude://code/new','q','folder'],
+    ['Cursor','cursor://anysphere.cursor-deeplink/prompt','text']
+  ]) {
+    await dialog.locator('.choose').click();
+    await dialog.getByRole('menuitemradio',{name}).click();
+    await page.keyboard.press('Enter');
+    const link = new URL(await dialog.getAttribute('data-sent'));
+    assert.equal(link.href.split('?')[0],scheme);
+    assert.equal(link.searchParams.get(param),expected + '\n');
+    if (folder) assert.equal(link.searchParams.get(folder),posix.dirname(demoPath));
+  }
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  assert(await ruler.locator('.panel').isVisible());
+  await page.keyboard.press('Escape');
+  await page.locator('#design').click();
+  await dialog.locator('.dismiss').click();
+  await page.evaluate(() => document.body.appendChild(document.createElement('input')).focus());
+  await page.keyboard.press(shortcut);
+  assert(await dialog.isHidden());
+});
+
+test('online handoff delegates version resolution to the agent and only sends page context to the chosen app', async t => {
+  const { page, ruler } = await open(t);
+  const requests = [];
+  page.on('request', request => requests.push(request.url()));
+  await page.route('https://example.test/**',route => route.fulfill({contentType:'text/html',body:'<main>Store</main>'}));
+  await page.goto('https://example.test/shop?token=private#secret');
+  await page.evaluate(() => Object.defineProperty(navigator,'clipboard',{
+    value: { writeText(text) { window.copied = text; } }
+  }));
+  await page.addScriptTag({path:'dist/ui-ruler.js'});
+  await page.keyboard.press('Alt+Shift+KeyD');
+  const dialog = ruler.locator('dialog');
+  const url = new URL(await dialog.locator('a').getAttribute('href'));
+  assert.equal(url.searchParams.has('path'),false);
+  await dialog.locator('.agent-copy').click();
+  const copied = await page.evaluate(() => window.copied);
+  assert.equal(copied,await dialog.locator('pre').textContent());
+  assert.equal(copied+'\n',url.searchParams.get('prompt'));
+  assert.match(copied,/^目标页面："https:\/\/example.test\/shop"/);
+  assert.doesNotMatch(copied,/private|secret|<!doctype/i);
+  const offline = (await readFile('dist/agent-prompt.txt','utf8')).trim();
+  assert(copied.includes(offline.split(/\r?\n\r?\n/,1)[0]));
+  assert(copied.includes('https://registry.npmjs.org/@dravenlee%2fdomruler/latest'));
+  assert(copied.includes('https://cdn.jsdelivr.net/npm/@dravenlee/domruler@{V}/skills/ui-design-board/SKILL.md'));
+  assert(url.href.length < 3000);
+  await dialog.locator('.preview-toggle').click();
+  await dialog.locator('[data-prompt=offline]').click();
+  await dialog.locator('.agent-copy').click();
+  assert((await page.evaluate(() => window.copied)).endsWith(offline));
+  await dialog.locator('[data-prompt=online]').click();
+  assert.equal(await dialog.locator('a').getAttribute('href'),url.href);
+  assert.deepEqual(requests,['https://example.test/shop?token=private']);
+
+});
+
+test('each handoff samples the visible state before opening and omits private contents', async t => {
+  const {page,ruler} = await open(t);
+  const requests = [];
+  page.on('request',r => requests.push(r.url()));
+  await page.route('https://example.test/**',r=>r.fulfill({contentType:'text/html',body:`
+    <main><article>private customer</article><article>private order</article></main>
+    <input value="secret-query"><input type="password" value="secret-password">
+    <dialog id="private-modal"><p role="alert" hidden>private-error</p><button>secret-action</button></dialog>
+    <div aria-hidden="true"><button>hidden</button></div>
+    <div role="tablist"><div role="tab">one</div><div role="tab" aria-selected="true">two</div></div>`}));
+  await page.goto('https://example.test/app?secret=1#/private');
+  await page.addScriptTag({path:'dist/ui-ruler.js'});
+  const modal = ruler.locator('dialog');
+  async function inspect() {
+    await page.keyboard.press('Alt+Shift+KeyD');
+    await modal.locator('.preview-toggle').click();
+    const snapshots = [];
+    for (const mode of ['online','offline']) {
+      await modal.locator('[data-prompt='+mode+']').click();
+      const link = new URL(await modal.locator('.send').getAttribute('href'));
+      const text = link.searchParams.get('prompt');
+      assert.doesNotMatch(text,/secret|private/);
+      snapshots.push(JSON.parse(text.match(/触发时的结构线索：(.*)/)[1]));
+    }
+    await modal.locator('.dismiss').click();
+    assert.deepEqual(snapshots[0],snapshots[1]);
+    return snapshots[0];
+  }
+  assert.deepEqual(await inspect(),{items:2,tab:2});
+  await page.evaluate(()=>document.querySelector('dialog').showModal());
+  const opened = await inspect();
+  assert.equal(opened.buttons,1);
+  assert.equal(opened.dialog.length,4);
+  assert.equal(opened.alerts,undefined);
+  await page.evaluate(()=>{
+    document.querySelector('dialog').setAttribute('role','alertdialog');
+    document.querySelector('[role=alert]').hidden=false;
+  });
+  const alert = await inspect();
+  assert.equal(alert.alertDialog,1);
+  assert.equal(alert.alerts,1);
+  await page.evaluate(()=>{
+    document.querySelector('dialog').close();
+    document.querySelector('main').innerHTML='<button>secret-clear</button>';
+    document.documentElement.dataset.domrulerState='no-matches';
+  });
+  assert.deepEqual(await inspect(),{state:'no-matches',tab:2,buttons:1});
+  await page.evaluate(()=>document.documentElement.dataset.domrulerState='secret@private');
+  assert.deepEqual(await inspect(),{tab:2,buttons:1});
+  assert.equal(requests.length,1);
+});
+
+test('Windows file handoff preserves the drive letter and decodes the containing folder', async t => {
+  const { page, ruler } = await open(t);
+  await page.route('file:///**', route => route.fulfill({contentType:'text/html',body:'<main>Demo</main>'}));
+  await page.goto('file:///C:/Users/Example/My%20Project/index.html');
+  await page.addScriptTag({path:'dist/ui-ruler.js'});
+  await page.keyboard.press('Alt+Shift+KeyD');
+  const link = new URL(await ruler.locator('.send').getAttribute('href'));
+  assert.equal(link.searchParams.get('prompt').split('\n')[0],'目标页面："C:/Users/Example/My Project/index.html"');
+  assert.equal(link.searchParams.get('path'),'C:/Users/Example/My Project');
+});
+
+test('handoff omits data URLs from both prompt modes and desktop links', async t => {
+  const { page, ruler } = await open(t);
+  await page.goto('data:text/html,' + encodeURIComponent('<input value="private-record">'));
+  await page.addScriptTag({path:'dist/ui-ruler.js'});
+  await page.keyboard.press('Alt+Shift+KeyD');
+  const dialog = ruler.locator('dialog');
+  await dialog.locator('.preview-toggle').click();
+  for (const mode of ['online','offline']) {
+    await dialog.locator('[data-prompt=' + mode + ']').click();
+    const prompt = await dialog.locator('pre').textContent();
+    assert.doesNotMatch(prompt,/private-record|data:text\/html/);
+    assert.match(prompt,/视口：1440 × 940 CSS px/);
+    const link = new URL(await dialog.locator('.send').getAttribute('href'));
+    assert.equal(link.searchParams.get('prompt'),prompt + '\n');
+    assert.equal(link.searchParams.has('path'),false);
+  }
+});
+
+test('the HTML in the handoff renders independent, navigable boards without the Skill', async t => {
+  const { page, ruler } = await open(t);
+  await page.goto(demo.href);
+  await page.keyboard.press('Alt+Shift+KeyD');
+  await ruler.locator('.preview-toggle').click();
+  await ruler.locator('[data-prompt=offline]').click();
+  const link = new URL(await ruler.locator('.send').getAttribute('href'));
+  const html = link.searchParams.get('prompt').match(/```html\n([\s\S]+?)\n```/)[1];
+  await page.goto('about:blank');
+  await page.setViewportSize({width:390,height:760});
+  await page.setContent(html);
+  const items = page.locator('.board-item');
+  const ids = await items.evaluateAll(nodes => nodes.map(node => node.id));
+  assert(ids.length > 1 && new Set(ids).size === ids.length);
+  assert(await page.locator('[data-variant]').count() > 1);
+  const audit = await readFile('skills/ui-design-board/scripts/audit-board.js','utf8');
+  assert.deepEqual(await page.evaluate(audit), {
+    screens:ids.length, variants:await page.locator('[data-variant]').count(), issueCount:0, issues:[]
+  });
+  for (const id of ids) {
+    await page.locator('#board-bar select').selectOption(id);
+    const board = page.locator('#' + id);
+    const {x,width,height} = await board.locator('[data-screen]').boundingBox();
+    assert(x >= 0 && x + width <= 390);
+    await board.getByText(width + ' × ' + height,{exact:true}).waitFor();
+  }
+});
+
+test('the local renderer creates inspectable screens without leaking the sample or interpreting labels', async t => {
+  const { page } = await open(t);
+  const audit = await readFile('skills/ui-design-board/scripts/audit-board.js','utf8');
+  const css = '.phone { width:390px; height:844px } .tablet { width:980px; height:720px }';
+  const small = {id:'预约',title:'<预约> & $&',note:'<img src="missing">',className:'phone',html:'<button>预约 $&</button>'};
+  const large = {id:'done',title:'完成',className:'tablet',html:'<p data-variant="ok">已预约</p>'};
+  const options = {title:'课程 & 预约',css,rows:[[small],[large]]};
+  const html = renderBoard(options);
+  assert.equal(renderBoard(options),html);
+  assert.throws(()=>renderBoard({...options,rows:[[small],[small]]}),/ID/);
+  assert.equal(renderBoard({...options,ruler:true}).split('src="./ui-ruler.js"').length,2);
+  await page.context().setOffline(true);
+  await page.setContent(html);
+  assert.equal(await page.title(),options.title);
+  assert.equal(await page.locator('img,script[src],.weekly').count(),0);
+  assert.equal(await page.locator('.board-flow').count(),2);
+  assert.equal(await page.locator('.board-label a').first().textContent(),small.title);
+  assert.equal(await page.locator('.board-label small').first().textContent(),small.note);
+  assert.equal(await page.locator('[data-screen] button').textContent(),'预约 $&');
+  await page.locator('.board-label output').getByText('980 × 720').waitFor();
+  await page.locator('.tablet').evaluate(el => { el.style.width='972.5px'; el.style.height='700.25px'; });
+  await page.locator('.board-label output').getByText('972.5 × 700.3').waitFor();
+  await page.locator('#board-bar select').selectOption(small.id);
+  assert.equal(decodeURIComponent(await page.evaluate(()=>location.hash)),'#预约');
+  assert.deepEqual(await page.evaluate(audit),{screens:2,variants:1,issueCount:0,issues:[]});
+  // A link opened in a fresh tab can scroll before the first ResizeObserver callback.
+  await page.setViewportSize({width:390,height:640});
+  await page.goto('data:text/html;charset=utf-8,' + encodeURIComponent(html) + '#done');
+  const bar = await page.locator('#board-bar').boundingBox();
+  const label = await page.locator('#done .board-label').boundingBox();
+  assert(label.y >= bar.height && label.y < 640);
+});
+
+test('board navigation keeps a wide screen’s origin and the directory visible in a narrow window', async t => {
+  const { page } = await open(t);
+  await page.setViewportSize({width:390,height:700});
+  await page.goto(new URL('../skills/ui-design-board/assets/board.html',import.meta.url).href);
+  const boards = page.locator('[data-screen]');
+  const ids = await boards.evaluateAll(nodes => nodes.map((node,i) => {
+    node.style.width = (i === 1 ? 980 : 390) + 'px';
+    node.style.minHeight = '844px';
+    if (i === 1) node.parentElement.querySelector('small').textContent = 'A long description. '.repeat(8);
+    return node.dataset.screen;
+  }));
+  await page.locator('.board-label output').getByText('980 × 844').waitFor();
+  const tops = await boards.evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().top));
+  assert.equal(new Set(tops).size,1);
+  for (const id of ids.reverse()) {
+    await page.locator('#board-bar select').selectOption(id);
+    const directory = await page.locator('#board-bar').boundingBox();
+    const screen = await page.locator('#' + id).boundingBox();
+    assert.equal(directory.y,0);
+    assert(screen.y >= directory.height);
+    assert(Math.abs(screen.x) < 1);
+  }
+});
+
+test('board audit localizes broken references, scaling and clipping while allowing internal scrolling', async t => {
+  const { page } = await open(t);
+  const audit = await readFile('skills/ui-design-board/scripts/audit-board.js','utf8');
+  await page.context().setOffline(true);
+  await page.setContent(`
+    <div id="ok" data-screen="ok" style="height:40px;overflow:auto">
+      <div style="height:120px"><label for="field">Email</label><input id="field"></div>
+    </div>
+    <div id="review" data-screen="review" style="width:80px;overflow:hidden;transform:scale(.5)">
+      <div style="width:180px"><label for="missing">Name</label><input id="field"></div>
+      <span aria-describedby="detail absent" id="detail">Private user text</span>
+      <a href="#nowhere">Next</a><img alt="" src="https://example.invalid/image.png">
+    </div>
+    <div data-screen="absent" hidden><button data-variant="pressed">Press</button></div>
+    <div data-screen="review">Review again</div>`);
+  const before = await page.content();
+  const result = await page.evaluate(audit);
+  assert.equal(await page.content(), before);
+  assert.equal(result.screens,4);
+  assert.equal(result.variants,1);
+  assert.equal(result.issues.some(issue => issue.screen === 'ok'),false);
+  assert.deepEqual(result.issues.map(issue => issue.kind).sort(), [
+    'broken-aria-describedby','broken-for','broken-link','duplicate-id','duplicate-screen',
+    'hidden-screen','hidden-variant','image-unavailable','missing-anchor','overflow-x',
+    'remote-resource','transformed-screen'
+  ]);
+  assert(!JSON.stringify(result).includes('Private user text'));
+  await page.setContent(`
+    <section id="one" data-screen="one"><label for="a">First</label><input id="a"></section>
+    <section id="two" data-screen="two"><label for="a">Second</label><input id="b"></section>`);
+  assert.deepEqual((await page.evaluate(audit)).issues,[
+    {kind:'cross-screen-for',screen:'two',element:'label'}
+  ]);
+  await page.setContent('<a href="#missing">missing</a>'.repeat(60));
+  const many = await page.evaluate(audit);
+  assert.equal(many.issues.length,12);
+  assert.equal(many.issueCount,61);
+});
+
+test('board audit distinguishes a full-frame graphic from an independent asset', async t => {
+  const { page } = await open(t);
+  const audit = await readFile('skills/ui-design-board/scripts/audit-board.js','utf8');
+  await page.setContent(`
+    <section id="real" data-screen="real" style="width:390px;height:600px">
+      <svg width="20" height="20"></svg><span>Buy</span>
+    </section>
+    <section id="flat" data-screen="flat" style="width:390px;height:600px">
+      <canvas width="390" height="600"></canvas>
+    </section>`);
+  await page.addStyleTag({content:'canvas { display:block }'});
+  const {issues} = await page.evaluate(audit);
+  assert.deepEqual(issues,[{kind:'check-flat-media',screen:'flat',element:'#flat'}]);
+});
+
+test('design confirmation supports menu keys, preview and outside dismissal', async t => {
+  const { page, ruler } = await open(t);
+  await page.setViewportSize({width:360,height:590});
+  await page.goto(demo.href);
+  const dialog = ruler.locator('dialog'), send = dialog.locator('.send');
+  const menu = dialog.getByRole('menu');
+  await page.keyboard.press('Alt+Shift+KeyD');
+  await dialog.locator('.choose').click();
+  await menu.waitFor();
+  await page.keyboard.press('Escape');
+  await menu.waitFor({state:'hidden'});
+  assert(await dialog.isVisible());
+  assert(await send.evaluate(el=>el.matches(':focus')));
+  await dialog.locator('.choose').click();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  assert.equal(await dialog.locator('.choose').innerText(),'Claude App');
+  assert(await send.evaluate(el=>el.matches(':focus')));
+  await dialog.locator('.preview-toggle').click();
+  assert(await dialog.locator('pre').isVisible());
+  assert(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth));
+  assert.equal(new URL(await send.getAttribute('href')).searchParams.get('q'),await dialog.locator('pre').textContent()+'\n');
+  await page.mouse.click(4,5);
+  await dialog.waitFor({state:'hidden'});
+  await page.reload();
+  await page.keyboard.press('Alt+Shift+KeyD');
+  assert.equal(await dialog.locator('.choose').innerText(),'Claude App');
+  assert(await send.evaluate(el=>el.matches(':focus')));
 });

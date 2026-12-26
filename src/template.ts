@@ -131,7 +131,109 @@ export const template = `
     .tip{display:none}
     .head,.identity{padding-block:6px}
   }
+  .agent{--accent:#007760;--muted:#53635f;--fill:#f0f4f3;pointer-events:auto;overflow:visible;
+    width:min(560px,100vw - 24px);max-width:none;max-height:min(86dvh,100dvh - 24px);margin:auto;
+    padding:0;border:0;border-radius:18px;background:white;color:#192522;color-scheme:light;
+    font:13px/1.45 system-ui,sans-serif;direction:ltr;box-shadow:0 22px 56px -12px #0e211e52,0 3px 9px #10211e18}
+  .agent[open]{display:flex;flex-direction:column}
+  .agent::backdrop{background:#0b171536;pointer-events:auto;touch-action:none}
+  .agent button,.agent a{position:relative;display:inline-flex;align-items:center;justify-content:center;
+    min-height:0;height:32px;width:32px;padding:0;flex:none;border-radius:9px;color:var(--muted);font:500 13px system-ui}
+  .agent button:hover,.agent button[aria-expanded=true]{color:#172724;background:var(--fill)}
+  .agent :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .agent svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .agent-body{min-height:0;padding:12px 16px 10px;overflow:auto;overscroll-behavior:contain}
+  .agent :is(.agent-body,pre,[role=menu]){--thumb:transparent;scrollbar-width:thin;
+    scrollbar-color:var(--thumb) transparent;transition:scrollbar-color .16s}
+  .agent :is(.agent-body,pre,[role=menu]).scrolling{--thumb:#94afa7;transition:none}
+  @supports selector(::-webkit-scrollbar){
+    /* Keep the drag target wider than the painted thumb. */
+    .agent :is(.agent-body,pre,[role=menu]){scrollbar-width:auto;scrollbar-color:auto}
+    .agent ::-webkit-scrollbar{width:12px;height:12px;background:transparent}
+    .agent ::-webkit-scrollbar-track{margin:6px;background:transparent}
+    .agent ::-webkit-scrollbar-thumb{min-height:32px;border:4px solid transparent;border-radius:12px;
+      background:var(--thumb);background-clip:padding-box}
+    .agent .scrolling::-webkit-scrollbar-thumb:hover{background-color:#59897e}
+    .agent ::-webkit-scrollbar-thumb:active{background-color:var(--accent)}
+  }
+  .agent footer{display:flex;align-items:center}
+  .agent header{display:flex;align-items:flex-start;gap:12px;margin:0 -4px 0 4px}
+  .agent .dismiss{width:28px;height:28px;margin-left:auto;color:#74817e}
+  .agent p{margin:7px 0 5px;font:700 20px/1.5 system-ui,sans-serif;text-wrap:pretty}
+  .agent p span{white-space:nowrap}
+  .agent .prompt-modes{display:flex;gap:4px;margin-top:10px}
+  .agent .prompt-modes button{width:auto;height:28px;padding:0 10px;font-size:12px}
+  .agent .prompt-modes [aria-pressed=true]{background:#e5f5ef;color:var(--accent)}
+  @media(max-width:480px){.agent p{font-size:18px;text-wrap:balance}}
+  .agent pre{max-height:28dvh;overflow:auto;overscroll-behavior:contain;margin:10px 0 0;white-space:pre-wrap;
+    overflow-wrap:anywhere;font:13px/1.6 system-ui,sans-serif;background:#f5f8f7;padding:12px;border-radius:10px}
+  .agent footer{gap:4px;padding:4px 10px 10px 12px;flex:none}
+  .agent .preview-toggle{margin-right:auto;width:auto;padding:0 6px;gap:6px}
+  @media(max-width:365px){.agent .preview-toggle span{display:none}}
+  .agent .preview-toggle[aria-expanded=true]{color:var(--accent)}
+  .agent .choose{width:auto;gap:7px;padding:0 7px 0 9px}
+  .agent .choose svg{color:#86928f;margin-left:3px}
+  .agent .send{color:white;background:linear-gradient(#008c74,#00604e);border-radius:50%;
+    box-shadow:0 2px 5px #003c3530;transition:transform .12s}
+  .agent .send:hover{transform:scale(1.06)}
+  .agent .picker{position:relative;display:flex}
+  .agent [role=menu]{position:absolute;bottom:calc(100% + 6px);right:0;z-index:2;width:min(196px,100vw - 84px);
+    max-height:calc(50dvh - 24px);overflow:auto;overscroll-behavior:contain;padding:6px;
+    background:white;border:1px solid #dfe6e4;border-radius:13px;box-shadow:0 10px 32px #12332824,0 1px 4px #142c2314}
+  .agent [role=menu] button{width:100%;height:35px;justify-content:start;gap:9px;padding:0 10px;color:inherit}
+  .agent [role=menu] button:focus-visible{outline:0;background:var(--fill)}
+  .agent [aria-checked=true]::after{content:"";margin-left:auto;width:5px;height:10px;
+    border:solid var(--accent);border-width:0 1.8px 1.8px 0;transform:rotate(45deg) translateY(-2px)}
+  .agent [data-icon]::before{content:"";width:16px;height:16px;background:center/contain no-repeat var(--mark)}
+  .agent [data-icon=Codex]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%23b6afff'/%3E%3Cstop offset='1' stop-color='%234556ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23g)' d='M5 17A6 6 0 0 1 5 6 8 8 0 0 1 20 9 5 5 0 0 1 17 19 7 7 0 0 1 5 17'/%3E%3Cpath stroke='white' fill='none' stroke-width='1.6' stroke-linecap='round' d='m8 9 3 3-3 3m5 0h4'/%3E%3C/svg%3E")}
+  .agent [data-icon=Claude]::before{background:radial-gradient(circle,#d87351 32%,transparent 34%),repeating-conic-gradient(#d87351 0 13deg,transparent 14deg 26deg);border-radius:50%}
+  .agent [data-icon=Cursor]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 0 22 6v12l-10 6L2 18V6zm0 2L4 7h15l1 10-8-5v10L4 17l8-5L4 7z'/%3E%3C/svg%3E")}
+  .agent .agent-copy.done{color:var(--accent)}
+  .agent .agent-copy.done svg:first-child,.agent .agent-copy:not(.done) svg:last-child{display:none}
+  .agent [role=status]{position:absolute;bottom:100%;left:16px;right:16px;text-align:center;color:white}
+  .agent [role=status]:not(:empty){background:#183a32;padding:6px;border-radius:8px;margin-bottom:6px}
+  @media(prefers-reduced-motion:no-preference){
+    .agent[open],.agent::backdrop,.agent [role=menu]{animation:appear .15s ease-out}
+  }
 </style>
+<dialog class="agent" aria-label="生成 UI 设计稿" aria-describedby="agent-intro" lang="zh-CN">
+  <div class="agent-body">
+    <header>
+      <p id="agent-intro">点击发送按钮，<br>让 AI 生成当前页面及关键状态的<span>可标注设计稿。</span></p>
+      <button class="dismiss" aria-label="关闭弹窗" title="关闭 (Esc)">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>
+      </button>
+    </header>
+    <div class="prompt-modes" role="group" aria-label="提示词版本" hidden>
+      <button data-prompt="online" title="让 Agent 获取 npm 最新版">在线更新</button>
+      <button data-prompt="offline" title="内置核心规则、各专题摘要和完整 HTML 模板">离线使用</button>
+    </div>
+    <pre id="agent-prompt" tabindex="0" hidden></pre>
+  </div>
+  <footer>
+    <button class="preview-toggle" aria-label="查看完整提示词" title="查看完整提示词" aria-controls="agent-prompt" aria-expanded="false">
+      <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12-4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span>查看提示词</span>
+    </button>
+    <button class="agent-copy" aria-label="复制提示词" title="复制提示词">
+      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="3"/><path d="M15 9V6q0-3-3-3H6Q3 3 3 6v6q0 3 3 3h3"/></svg>
+      <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5 11-11"/></svg>
+    </button>
+    <div class="picker">
+      <button class="choose" aria-haspopup="menu" aria-expanded="false" title="切换发送目标">
+        <span></span><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+      </button>
+      <div role="menu" aria-label="发送给" hidden>
+        <button role="menuitemradio" tabindex="-1" data-icon="Codex">Codex App</button>
+        <button role="menuitemradio" tabindex="-1" data-icon="Claude">Claude App</button>
+        <button role="menuitemradio" tabindex="-1" data-icon="Cursor">Cursor</button>
+      </div>
+    </div>
+    <a class="send" autofocus rel="noreferrer">
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+    </a>
+  </footer>
+  <div role="status"></div>
+</dialog>
 <div class="stage" lang="zh-CN">
   <div class="marks" aria-hidden="true"></div>
   <div class="tooltip" hidden aria-hidden="true">

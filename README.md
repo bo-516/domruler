@@ -27,6 +27,34 @@ pnpm build
 
 Open [`demo/index.html`](https://github.com/bo-516/domruler/blob/main/demo/index.html) from your local checkout. On a wide screen, Control-click the sunset and hover over the flower with Control held. Release Control to see the sunset’s dimensions again. Press **Esc** to close the inspector.
 
+## Create inspectable UI boards with an agent
+
+On any page with domruler loaded, press **Alt + Shift + D** (**⌥ ⇧ D** on Mac) outside editable fields. To open the dialog from a button, dispatch `document.dispatchEvent(new Event('domruler:design'))`.
+
+The prompt is ready to send. Press **Enter** or click the up arrow to open the desktop app for confirmation. The eye previews the full prompt. Use **↑ ↓** and **Enter** in the destination menu to choose Codex, Claude or Cursor. The browser remembers your choice if local storage is available. **Esc** dismisses the menu first, then the dialog.
+
+**Online updates** send the page path, viewport size, available state hints and a short instruction by default. The agent resolves npm’s `latest` once per task and reads [SKILL.md](skills/ui-design-board/SKILL.md) from jsDelivr at that exact version. It can fetch individual guides such as [state selection](skills/ui-design-board/references/states.md) or copy the [HTML template](skills/ui-design-board/assets/board.html) from the same version as needed. Publish a new npm version under `latest` to update subsequent tasks. The page itself makes no network request for this feature.
+
+**Offline mode** embeds the core rules, a summary of each guide and the complete template at build time. Open the preview and choose **离线使用** to send or copy that version. The same prompt is available in `dist/agent-prompt.txt`. Neither mode requires installing a Skill.
+
+Only `http:`, `https:` and `file:` pages include an address in the prompt. URL credentials, query and fragment are omitted. For local files, Codex and Claude also receive the containing folder. If the app fails to open or truncates a long prompt, use the copy button and paste the full text into your agent.
+
+Both modes can include a small summary of the visible UI at the moment you open the dialog. This can include dialog bounds, a tab index, scroll position and sampled counts of items, buttons, errors and busy indicators. The summary omits page text, form values and screenshots. If two states have the same structure, you can expose a **public** key such as `<html data-domruler-state="cancel-failed">`. Use a letter followed by up to 39 letters, digits, hyphens or underscores (ASCII). Keep secrets out of keys and URL paths.
+
+For standalone use in Codex, copy `skills/ui-design-board` to `~/.codex/skills/`, place the built `dist/ui-ruler.js` in the skill’s `assets/` folder and start a new chat.
+
+> Use $ui-design-board to turn the current shopping flow into an offline design board. Show key steps side by side, keep overlays in context and group selected and sold-out options as component variants. Verify spacing with domruler.
+
+Boards go in a `design/` directory beside the source HTML. For `shop/cart.html`, a number of zero or less gives `shop/design/cart.html`, and number 2 gives `shop/design/cart-2.html`. New drafts without a specified number use the first free number starting at zero. Edits keep the existing board path. Without a local HTML file, use the working directory and default to `index` if the HTML filename is unknown.
+
+Each artboard has a named anchor and displays at 1:1 CSS pixel size. If the local domruler script is unavailable, use browser developer tools to inspect the HTML.
+
+### Board tools for agents
+
+The [Node example](skills/ui-design-board/references/tools.md) uses `@dravenlee/domruler/board` with an existing Playwright browser. The agent chooses what to show, captures the relevant views and describes the transitions. The renderer adds navigation and a state inventory to the HTML. A validator opens the local board offline and checks it against the original views. Only run trusted modules and inspect trusted local pages. Source images stay in memory and are excluded from the JSON report. Missing screenshots or a missing state map limit what can be verified.
+
+The browser inspector loads none of the Node tools. With no Playwright available, the agent can still use the template and check the result manually.
+
 ## Install
 
 ```sh

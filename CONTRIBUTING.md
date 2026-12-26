@@ -15,12 +15,31 @@ pnpm test
 | 目录 | 用途 |
 | --- | --- |
 | `src/` | TypeScript 源码，含手势处理、测距、设计面板和 CSS 溯源 |
+| `skills/ui-design-board/` | 设计稿规则、按需专题、HTML 模板和 Node 画板工具 |
 | `demo/` | 可直接打开的 HTML 示例 |
 | `scripts/` | 构建与 npm 发布脚本 |
 | `test/` | 浏览器和包入口测试 |
 | `dist/` | 生成的 ESM、独立脚本和类型声明 |
 
 `pnpm build` 同时更新根目录的 `ui-ruler.js`，保留已有页面的引用路径。生成文件由 Git 忽略，源码和 `pnpm-lock.yaml` 随仓库管理。
+
+## 维护设计稿 Skill
+
+`pnpm run skill:review` 用 `o200k_base` 估算各阅读路径的 token 数，并对照本机 Figma 插件。未安装插件也能测量。可用 `--figma <skills 目录>` 指定版本，默认取本机缓存中版本号最高的一份。命令不联网。规则文件指纹只用于提示变化，实际取舍看本地原文和试用结果。
+
+| 对照来源 | 转换到 HTML 后要验证的行为 |
+|---|---|
+| figma-code-workflows | 分开处理静态页面、运行中应用和可操作原型。交付稿离开源服务也能打开 |
+| figma-generate-design | 用渲染结果校准，组件结构可复用，独立文字、素材与控件可量取 |
+| figma-add-prototyping | 从每个真实入口检查触发、条件、返回和恢复。合并同形稿时保留不同去向 |
+| figma-generate-library | 校验合法变体、变量继承与作用域。单改一个实例不能污染邻稿 |
+| figma-use | 先核对结构和引用，再同尺寸比图。重试保留已有 ID 和手动修改 |
+
+`SKILL.md` 正文首段定义任务和输出路径，在线与离线提示词共用。把通用规则放在 `<!-- resources -->` 之前。专门规则放 `references/`，在索引里给出触发条件。每篇标题后首段会随核心规则和模板进入离线提示词，正文只供按需读取。改动后在隔离目录试做页面，记录实际读取范围、代表态和被合并的分支，用 `pnpm test` 检查模板、工具、弹窗及 npm 文件清单。
+
+画板工具从 `@dravenlee/domruler/board` 导入。浏览器包与 Node 入口分开构建，Playwright 由调用方提供。修改工具时运行 `node --test test/board-tools.test.mjs`，对照[调用示例](skills/ui-design-board/references/tools.md)复查基准采集、分支去向、组件绑定、离线比图和局部更新。新增文件须随 npm 包分发，并在 Skill 主文件列出相对链接。
+
+确认变化后可用 `pnpm run skill:review --record` 更新 `scripts/figma-rules.json`。基线始于本机插件 28.0.0。记录只包含相对路径和内容指纹，不随 npm 包分发。
 
 ## 发布到 npm
 
